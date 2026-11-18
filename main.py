@@ -2,10 +2,7 @@ import os
 import json
 from dotenv import load_dotenv
 from openai import OpenAI
-from langchain_openai import ChatOpenAI
-from litellm import completion
 import gradio as gr 
-import string 
 
 load_dotenv(override=True)
 api_key = os.getenv("OPENAI_API_KEY")
