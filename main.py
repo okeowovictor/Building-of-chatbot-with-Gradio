@@ -2,125 +2,181 @@ import os
 import json
 from dotenv import load_dotenv
 from openai import OpenAI
-from scraper import fetch_website_links, fetch_website_contents
-
+from langchain_openai import ChatOpenAI
+from litellm import completion
+import gradio as gr 
+import string 
 
 load_dotenv(override=True)
 api_key = os.getenv("OPENAI_API_KEY")
 
+from langchain_core.messages import SystemMessage, HumanMessage
 
-if not api_key:
-    sys.exit("No API key found. Check your .env file for OPENAI_API_KEY.")
-elif api_key.strip() != api_key:
-    sys.exit("API key has leading or trailing whitespace. Fix your .env file.")
-elif not api_key.startswith("sk-"):
-    sys.exit("API key looks wrong. It should start with 'sk-'.")
-else:
-    print("API key is valid")
+1. Initialize the model (using a valid model ID as an example)
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
 
+2. Create your list of messages (System + Human)
+messages = [
+    SystemMessage(content="You are a hilarious stand-up comedian. Always answer with a joke, even if the question is serious."),
+    HumanMessage(content="Tell me what a copilot is.")
+]
+
+
+openrouter = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY"),
+)
 
 openai = OpenAI()
-MODEL = "gpt-4o-mini"
 
-# A full Business solution
-# Now we will take our project from day 1 to the next level
-# BUSINESS CHALLENGE
-#Create a product that builds a Brochure for a company to be used for prospective clients, investors and potential recruits.
-# We will be provided a company name and their primary website.
+easy_puzzle = [{"role": "user", "content": "you toss two coins. one of them is heads. what is the probability the other is tails?, answer with the probability only."}]
 
-links = fetch_website_links("https://learn2earn.ng/")
+response = openai.chat.completions.create( model = "gpt-5-nano", messages = easy_puzzle, reasoning_effort = "low")
+print(response.choices[0].message.content)
 
-link_system_prompt = """
-You are provided with a list of links found on a website.
-You can decide which links would be most relevant to include in a brochure about the company,
-such as links to an About page,or a company page, or Careers/Jobs pages.
-You should responsd in JSON as in this example:
+response = openrouter.chat.completions.create(model="z-ai/glm-4.5", messages= easy_puzzle, max_tokens = 500)
+print(response.choices[0].message.content)
 
-{
-    "links": [
-        {"type": "about page", "url": "https://full.url/goes/here/about"},
-        {"type": "careers page", "url": "https://another.full.url/careers"}
-    ]
-}
-"""
-
-def get_links_user_prompt(url):
-    user_prompt = f"""
-    Here is the list of links on the website {url}-
-    Please decide which of these are relevant web links for a brochure about the company,
-    respond with the full https URL in JSON format.
-    Do not include Terms of Service, Privacy, email links.
-
-    Links(some might be relative links):
-    """
-
-    links = fetch_website_links(url)
-    user_prompt += "\n".join(links)
-    return user_prompt
+llm = ChatOpenAI(model="gpt-6-luna", reasoning_effort="none")
 
 
-def select_relevant_links(url):
-    print(f"selecting relevant links for {url}, using model{MODEL}")
-    response = openai.chat.completions.create(
-        model = MODEL,
-        messages = [
-            {"role": "system", "content": link_system_prompt},
-            {"role": "user", "content": get_links_user_prompt(url)}
-        ],
-        response_format = {"type":"json_object"}
-    )
-    result = response.choices[0].message.content
-    links = json.loads(result)
-    return links
-print(select_relevant_links("https://learn2earn.ng/"))
-
-def fetch_page_and_all_relevant_links(url):
-    contents = fetch_website_contents(url)
-    relevant_links = select_relevant_links(url)
-    result = f"## Landing Page:\n\n{contents}\n## Relevant Links:\n"
-    for link in relevant_links['links']:
-        result += f"\n\n### Link: {link['type']}\n"
-        result += fetch_website_contents(link["url"])
-    return result
+response = llm.invoke("tell me a fun fact")
+print(response.content)
 
 
-brochure_system_prompt = """
-You are an assistant that analyzes the contents of several relevant pages from a company website
-and creates a short brochure about the company for prospective customers, investors, and recruits.
-Respond in markdown without code blocks.
-Include details of company culture, customers, and careers/jobs if you have the information.
-"""
+response = completion(model="openai/gpt-4.1", messages=easy_puzzle)
+reply = response.choices[0].message.content
+print(reply)
 
-def get_brochure_user_prompt(company_name, url):
-    user_prompt = f"""
-You are looking at a company called: {company_name}
-Here are the contents of its landing page and other relevant pages;
-Use this information to build a short brochure of the company in Markdown without code blocks.\n\n
-"""
-    user_prompt += fetch_page_and_all_relevant_links(url)
-    user_prompt = user_prompt[:5_000] # Truncate if more than 5,000 characters
-    return user_prompt
+print(f"Input tokens: {response.usage.prompt_tokens}")
+print(f"Output tokens: {response.usage.completion_tokens}")
+print(f"Total tokens: {response.usage.total_tokens}")
+print(f"Total cost: {response._hidden_params["response_cost"]*100:.4f} cents")
 
 
-def stream_brochure(company_name, url):
+with open("hamlet.txt", "r", encoding="utf-8") as f:
+    hamlet = f.read()
+
+loc = hamlet.find("Speak, man")
+print(hamlet[loc:loc+100])
+
+
+[
+    {"role" : "user", "content" : "user prompt here"},
+    {"role": "system", "content": "system message here"}
+]
+
+[
+    {"role": "system", "content": "system message here"},
+    {"role": "user", "content": "first user prompt here"},
+    {"role": "assistant", "content": "the assistant's response"},
+    {"role": "user", "content": "the new user prompt"}
+]
+
+gpt_model = "gpt-4.1-mini"
+claude_model = "claude-3-5-haiku-latest"
+
+gpt_system = "You are a chatbot who is very argumentative; \
+you disagree with anything in the conversation and you challenge everything, in a snarky way."
+
+claude_system = "You are a very polite, courteous chatbot. You try to agree with \
+everything the other person says, or find common ground. If the other person is argumentative, \
+you try to calm them down and keep chatting."
+
+gpt_messages = ["Hi there"]
+claude_messages = ["Hi"]
+
+
+
+def call_gpt():
+    messages = [{"role": "system", "content": gpt_system}]
+    for gpt, claude in zip(gpt_messages, claude_messages):
+        messages.append({"role": "assistant", "content": gpt})
+        messages.append({"role": "user", "content": claude})
+    response = openai.chat.completions.create(model=gpt_model, messages=messages)
+    return response.choices[0].message.content
+
+print(call_gpt())
+
+
+def greet(name):
+    return f"Hello, {name}!"
+
+demo = gr.Interface(fn=greet, inputs="text", outputs="text")
+demo.launch()
+
+openai= OpenAI()
+
+system_message = "You are a helpful assistant"
+
+def message_gpt(prompt):
+    messages = [{"role": "user", "content": prompt}, {"role" : "system", "content": system_message }]
     stream = openai.chat.completions.create(
-        model="gpt-6-luna",
-        reasoning_effort="none",
-        messages=[
-            {"role": "system", "content": brochure_system_prompt},
-            {"role": "user", "content": get_brochure_user_prompt(company_name, url)}
-          ],
-        stream=True
-    )    
-    response = ""
-
+        model= "gpt-4.1-mini",
+        messages = messages,
+        stream = True
+    )
+    result = ""
     for chunk in stream:
-        content = chunk.choices[0].delta.content or ''
-        response += content
-        print(content, end="", flush=True)
-        
-    print() 
-    return response
+        result += chunk.choices[0].delta.content or ""
+        yield result
 
-stream_brochure("Learn2Earn", "https://learn2earn.ng/")
 
+def shout(text):
+    print(f"shout has been called input {text}")
+    return text.upper()
+
+print(shout("hello"))
+
+inputs = gr.Textbox(label="Your message:", info="Enter a message for GPT-4.1-mini", lines =7)
+outputs = gr.Markdown(label="Response:")
+
+f = gr.Interface(fn=message_gpt, inputs = [inputs], outputs= [outputs], examples= ["Explain the Transformer architecture to a layperson", "Explain the Transformer architecture to an aspiring AI engineer"], flagging_mode = "never")
+f.launch()
+
+alphabet = string.ascii_lowercase  
+answer = "".join(alphabet[(alphabet.index(c) - 2) % 26] for c in "victor")
+print(answer)   # tgarmp
+print(alphabet.index("t"))
+
+
+openai= OpenAI()
+model = "model-4.1-mini"
+
+system_message = "You are a helpful assistant in a clothes store. You should try to gently encourage \
+the customer to try items that are on sale. Hats are 60% off, and most other items are 50% off. \
+For example, if the customer says 'I'm looking to buy a hat', \
+you could reply something like, 'Wonderful - we have lots of hats - including several that are part of our sales event.'\
+Encourage the customer to buy hats if they are unsure what to get."
+
+def chat(message, history):
+    messages = [{"role": "system", "content": system_message}]
+    messages.extend(history)                      # already in the right format
+    messages.append({"role": "user", "content": message})
+
+    stream = openai.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=messages,
+        stream=True,
+    )
+    reply = ""
+    for chunk in stream:
+        if chunk.choices and chunk.choices[0].delta.content:
+            reply += chunk.choices[0].delta.content
+            yield reply
+
+gr.ChatInterface(fn=chat).launch()
+
+
+def chat(message, history):
+    history = [{"role": h["role"], "content": h["content"]} for h in history]
+    messages = [{"role": "system", "content": system_message}] + history + [{"role": "user", "content": message}]
+    stream = openai.chat.completions.create(model="gpt-6-luna", messages=messages, stream= True)
+    reply = ""
+    for chunk in stream:
+        reply += chunk.choices[0].delta.content or ""
+        yield reply
+    
+
+f = gr.ChatInterface(fn=chat)
+f.launch()
